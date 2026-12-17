@@ -5,10 +5,10 @@ const FIRST = new URLSearchParams(location.search).get('first') === '1';
 // After the first run the same screens are the Settings window: free navigation and a Save button.
 const SECTION = new URLSearchParams(location.search).get('section') || '';
 const STEPS = ['welcome', 'look', 'brain', 'ears', 'voice', 'access', 'extras', 'finish'];
-const TEXT = ['userName', 'honorific', 'assistant', 'model', 'effort', 'worker', 'agentModel', 'anthropicModel', 'geminiModel', 'ollamaUrl', 'ollamaModel', 'speechLocale', 'appleSpeech', 'kokoroVoice', 'elevenLabsVoiceId', 'elevenLabsModel', 'edgeVoice', 'nativeVoice', 'radioCountry'];
+const TEXT = ['userName', 'honorific', 'assistant', 'model', 'effort', 'worker', 'agentModel', 'anthropicModel', 'geminiModel', 'ollamaUrl', 'ollamaModel', 'speechLocale', 'appleSpeech', 'kokoroVoice', 'elevenLabsVoiceId', 'elevenLabsModel', 'edgeVoice', 'nativeVoice', 'radioCountry', 'twilioAccountSid', 'twilioNumber', 'twilioMyNumber'];
 const NUM = ['commandSilenceSeconds', 'kokoroSpeed', 'telegramChatId'];
-const BOOL = ['requireEndWord', 'telegramVoiceReplies'];
-const SECRET = ['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken'];
+const BOOL = ['requireEndWord', 'telegramVoiceReplies', 'twilioCallReminders'];
+const SECRET = ['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'twilioAuthToken'];
 
 let info = null;
 let ol = { installed: false, running: false, models: [], recommended: [] };   // Ollama, as main reports it
@@ -290,6 +290,7 @@ function gather() {
   p.geminiApiKey = $('geminiApiKey').value.trim();
   p.elevenLabsApiKey = ($('elevenLabsApiKey').value || $('elevenLabsApiKey2').value).trim();
   p.telegramToken = $('telegramToken').value.trim();
+  p.twilioAuthToken = $('twilioAuthToken').value.trim();
   if (!p.honorific) p.honorific = 'sir';
   return p;
 }
@@ -307,6 +308,7 @@ function renderSummary() {
     ['Listening', p.sttEngine === 'elevenlabs' ? 'ElevenLabs Scribe (awake), on-device (asleep)' : 'On-device (Apple)'],
     ['Voice', { kokoro: `Kokoro · ${p.kokoroVoice}`, elevenlabs: 'ElevenLabs', edge: `Edge · ${p.edgeVoice}`, native: `macOS · ${p.nativeVoice}` }[p.ttsEngine]],
     ['Telegram', p.telegramToken || info.cfg.has_telegramToken ? 'configured' : 'off'],
+    ['Texts (Twilio)', p.twilioAccountSid && (p.twilioAuthToken || info.cfg.has_twilioAuthToken) ? 'configured' : 'off'],
   ];
   $('summary').innerHTML = rows.map(([a, b]) => `<li><span>${a}</span><b></b></li>`).join('');
   [...$('summary').querySelectorAll('b')].forEach((el, i) => { el.textContent = rows[i][1]; });
@@ -370,18 +372,24 @@ async function next() {
 async function test(kind) {
   const map = {
     anthropic: ['anthropicApiKey', 'api-status'], gemini: ['geminiApiKey', 'gemini-status'], ollama: ['ollamaUrl', 'ollama-status'],
-    elevenlabs: ['elevenLabsApiKey', 'el-status'], elevenlabs2: ['elevenLabsApiKey2', 'el2-status'], telegram: ['telegramToken', 'tg-status'],
+    elevenlabs: ['elevenLabsApiKey', 'el-status'], elevenlabs2: ['elevenLabsApiKey2', 'el2-status'], telegram: ['telegramToken', 'tg-status'], twilio: ['twilioAuthToken', 'tw-status'],
   };
   const [field, statusId] = map[kind];
   const out = $(statusId);
   status(out, 'testing…');
-  const r = await window.setup.test(kind === 'elevenlabs2' ? 'elevenlabs' : kind, $(field).value.trim());
+  const key = kind === 'twilio' ? `${$('twilioAccountSid').value.trim()}:${$(field).value.trim()}` : $(field).value.trim();
+  const r = await window.setup.test(kind === 'elevenlabs2' ? 'elevenlabs' : kind, key);
   if (kind === 'anthropic' || kind === 'gemini') tested[kind] = !!r.ok;
   if (kind === 'ollama') { await refreshOllama(); if (!r.ok) status(out, '✗ not reachable', 'bad'); return; }
   if (!r.ok) { status(out, `✗ ${r.msg || 'failed'}`, 'bad'); updateNext(); return; }
   if (kind === 'anthropic') { status(out, '✓ key works', 'ok'); fillList('anthropic-models', r.models || []); }
   else if (kind === 'gemini') { status(out, '✓ key works', 'ok'); fillList('gemini-models', ['gemini-flash-latest', ...(r.models || [])]); }
   else if (kind === 'telegram') status(out, `✓ ${r.msg}`, 'ok');
+  else if (kind === 'twilio') {
+    status(out, `✓ ${r.msg}`, 'ok');
+    fillList('twilio-numbers', r.numbers || []);
+    if (!$('twilioNumber').value && (r.numbers || []).length === 1) $('twilioNumber').value = r.numbers[0];
+  }
   else {
     status(out, `✓ ${r.voices.length} voices`, 'ok');
     const sel = $('elevenLabsVoiceId');

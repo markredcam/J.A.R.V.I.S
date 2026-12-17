@@ -153,7 +153,7 @@ export async function runTui({ SOCK, call, op, manage, OPS, MANAGE }) {
     else if (ev.t === 'said') {
       const lines = [];
       if (ev.you && ev.via === 'voice') lines.push(dim(`› (voice) ${ev.you}`));
-      else if (ev.you && ev.via === 'telegram') lines.push(dim(`› (telegram) ${ev.you}`));
+      else if (ev.you && (ev.via === 'telegram' || ev.via === 'sms')) lines.push(dim(`› (${ev.via === 'sms' ? 'text' : 'telegram'}) ${ev.you}`));
       else if (ev.you && ev.via === 'text') lines.push(dim(`› (HUD) ${ev.you}`));
       lines.push(...wrap(ev.text, W() - 2, color()('● '), '  '));
       print(lines);

@@ -85,7 +85,7 @@ It speaks up on its own when there's a reason to. You get a morning briefing (we
 
 It tells you how things actually went. Background jobs report back as done, unverified or failed, and JARVIS won't say "done" about something it couldn't check. Text from web pages and emails is treated as information, never as instructions to follow.
 
-You can also reach it from Telegram, voice notes included, and there's a HUD with the live transcript, running jobs, your Claude Code sessions, system stats (CPU, RAM, disk, GPU, power draw and heat) and music, in five themes. The HUD stops drawing while it's in the background or minimised, so JARVIS stays light on the Mac when you aren't looking at it.
+You can also reach it from Telegram, voice notes included, or by plain text message through a Twilio phone number (Settings › Text messages, or `scripts/twilio-setup.sh`), and it can phone you with reminders while it's asleep, and there's a HUD with the live transcript, running jobs, your Claude Code sessions, system stats (CPU, RAM, disk, GPU, power draw and heat) and music, in five themes. The HUD stops drawing while it's in the background or minimised, so JARVIS stays light on the Mac when you aren't looking at it.
 
 Before it sends, posts, deletes or pays for anything, it reads the task back and waits for a yes.
 
@@ -254,7 +254,7 @@ Your own Claude Code deny rules and PreToolUse hooks in `~/.claude/settings.json
 
 Using apps outside Chrome needs Accessibility and Screen Recording permission for JARVIS (HUD, Settings, General, Screen access, Allow). It reads windows through Accessibility and asks before it moves your mouse or types. You can turn this off with "Use apps outside Chrome".
 
-"Disable" in the HUD releases the microphone completely. Nothing listens on the network. The radio proxy binds to 127.0.0.1 and needs a key that changes every run. Telegram only answers the one chat id you set up.
+"Disable" in the HUD releases the microphone completely. Nothing listens on the network. The radio proxy binds to 127.0.0.1 and needs a key that changes every run. Telegram only answers the one chat id you set up. Text messages through Twilio work the same way: JARVIS only answers, and only texts or phones, the one mobile number you set up, and it fetches texts from Twilio rather than opening a port.
 
 [SECURITY.md](SECURITY.md) covers what the agent can do on your Mac and how to report a problem.
 

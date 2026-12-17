@@ -272,6 +272,22 @@
       </div>
     </div>
     <div class="group open">
+      <h3>Text messages (Twilio)</h3>
+      <p class="note">Text JARVIS from any phone, no app needed. Buy a number that can send texts in the <a data-href="https://console.twilio.com/">Twilio console</a>, then paste your Account SID and Auth Token from its front page. JARVIS checks Twilio for new texts every few seconds, so nothing on your Mac is opened to the internet. It only answers your own mobile number.</p>
+      <div class="grid2">
+        <div class="field"><label for="twilioAccountSid">Account SID</label><input id="twilioAccountSid" autocomplete="off" placeholder="AC…"></div>
+        <div class="field">
+          <div class="lrow"><label for="twilioAuthToken">Auth token</label><span class="stored" id="twilioAuthToken-stored"></span><span class="chip" id="tw-status"></span></div>
+          <div class="ig"><input id="twilioAuthToken" type="password" autocomplete="off"><button data-test="twilio">Test</button></div>
+        </div>
+      </div>
+      <div class="grid2 align-end">
+        <div class="field"><label for="twilioNumber">JARVIS's Twilio number</label><input id="twilioNumber" list="twilio-numbers" autocomplete="off" placeholder="+15550102030"><datalist id="twilio-numbers"></datalist></div>
+        <div class="field"><label for="twilioMyNumber">Your mobile number</label><input id="twilioMyNumber" autocomplete="off" placeholder="+15550104050"></div>
+      </div>
+      <label class="switch"><input id="twilioCallReminders" type="checkbox"><span class="track"></span><span>Phone me with reminders while JARVIS is asleep (instead of a text)</span></label>
+    </div>
+    <div class="group open">
       <h3>Radio</h3>
       <div class="field half"><label for="radioCountry">Country for popular stations</label><select id="radioCountry">
         <option value="IN">India</option><option value="US">United States</option><option value="GB">United Kingdom</option><option value="DE">Germany</option>

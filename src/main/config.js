@@ -8,7 +8,7 @@ const path = require('path');
 const HOME = os.homedir();
 const STATE_DIR = process.env.JARVIS_STATE_DIR || path.join(HOME, '.jarvis');
 const CONFIG_FILE = path.join(STATE_DIR, 'config.json');
-const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken']);
+const SECRET_KEYS = new Set(['anthropicApiKey', 'geminiApiKey', 'elevenLabsApiKey', 'telegramToken', 'twilioAuthToken']);
 const { SCOPED, PROFILE, assistantOf, exists } = require('./assistants');
 
 const DEFAULTS = {
@@ -72,6 +72,13 @@ const DEFAULTS = {
   telegramToken: '',
   telegramChatId: 0,
   telegramVoiceReplies: true,
+
+  // Text JARVIS through a Twilio number. It polls Twilio, so no public URL is needed.
+  twilioAccountSid: '',
+  twilioAuthToken: '',
+  twilioNumber: '',               // JARVIS's Twilio number, +15550102030
+  twilioMyNumber: '',             // your mobile: the only number JARVIS answers or texts
+  twilioCallReminders: false,     // phone you with reminders while JARVIS is asleep, instead of a text
 };
 
 let safeStorage = null;
@@ -176,6 +183,9 @@ function sanitize(cfg) {
   }
   const chat = Number(cfg.telegramChatId);
   cfg.telegramChatId = Number.isSafeInteger(chat) ? chat : 0;
+  for (const k of ['twilioAccountSid', 'twilioNumber', 'twilioMyNumber']) cfg[k] = typeof cfg[k] === 'string' ? cfg[k].trim() : '';
+  if (cfg.twilioAccountSid && !/^AC[0-9a-f]{32}$/i.test(cfg.twilioAccountSid)) cfg.twilioAccountSid = '';
+  cfg.twilioCallReminders = cfg.twilioCallReminders === true;
   for (const k of ['honorific', 'model', 'anthropicModel', 'geminiModel', 'ollamaModel', 'ollamaUrl', 'speechLocale', 'kokoroVoice', 'edgeVoice', 'nativeVoice', 'elevenLabsVoiceId', 'elevenLabsModel']) {
     cfg[k] = typeof cfg[k] === 'string' && cfg[k].trim() ? cfg[k].trim() : DEFAULTS[k];
   }

@@ -19,7 +19,7 @@ if (process.env.JARVIS_TEST_MUTE) app.commandLine.appendSwitch('mute-audio');
 
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
-let cfg, hud, orch, audio, tray, telegram, setupWin = null, found = null, testAudio = null;
+let cfg, hud, orch, audio, tray, telegram, twilio, setupWin = null, found = null, testAudio = null;
 const flags = new Set(process.argv.slice(1));
 // Started by the jarvis command: no HUD and no mic until asked for (jarvis hud, jarvis listen).
 const headless = flags.has('--headless');
@@ -80,7 +80,11 @@ function startJarvis(brains) {
   orch.on('settings', (patch) => saveHudSettings(patch));
   orch.on('hands-permit', permitHands);
   orch.on('notify', (title, body) => { try { new Notification({ title, body }).show(); } catch {} });
-  orch.on('telegram-push', (text) => { if (telegram && cfg.telegramChatId) telegram.send(cfg.telegramChatId, text); });
+  // JARVIS is asleep: a reminder or an urgent result goes to the phone. A reminder can ring it instead.
+  orch.on('push', (text, { call } = {}) => {
+    if (telegram && cfg.telegramChatId) telegram.send(cfg.telegramChatId, text);
+    if (twilio) { if (call && cfg.twilioCallReminders) twilio.phone(text); else twilio.send(cfg.twilioMyNumber, text); }
+  });
   orch.on('switch-assistant', switchAssistant);
   orch.on('reset-assistant', resetAssistant);
   orch.on('assistant-edit', editAssistant);
@@ -97,6 +101,12 @@ function startJarvis(brains) {
     telegram = new Telegram(cfg, orch);
     telegram.on('status', (s) => { orch.telegramStatus = s; hud.send('notice', { text: `Telegram: ${s}` }); buildTray(); });
     telegram.start();
+  }
+  if (cfg.twilioAccountSid && cfg.twilioAuthToken) {
+    const Twilio = require('./twilio');
+    twilio = new Twilio(cfg, orch);
+    twilio.on('status', (s) => { orch.twilioStatus = s; hud.send('notice', { text: `Texts (Twilio): ${s}` }); buildTray(); });
+    twilio.start();
   }
   // Other devices first: the rest of the start (music, radio lists) can take a while on a slow Mac.
   startDevices();
@@ -119,7 +129,7 @@ function liveState() {
     const on = peers.filter((p) => p.via !== 'offline');
     out.push(`This computer: ${q(devices.data.name)}. Paired computers (${peers.length}, ${on.length} connected): ${peers.length ? peers.map((p) => `${q(p.name)} ${p.via === 'offline' ? 'not connected' : `connected (${p.via})`}${p.os ? `, ${p.os}` : ''}`).join('; ') : 'none'}.`);
   }
-  out.push(`Mic: ${!orch.voiceOn ? 'off (started from the terminal)' : orch.disabled ? 'disabled' : orch.muted ? 'standby' : 'on'}. HUD: ${hud && hud.win.isVisible() ? 'open' : 'closed'}. Telegram: ${orch.telegramStatus}. Voice: ${cfg.voiceMuted ? 'muted' : 'on'}.`);
+  out.push(`Mic: ${!orch.voiceOn ? 'off (started from the terminal)' : orch.disabled ? 'disabled' : orch.muted ? 'standby' : 'on'}. HUD: ${hud && hud.win.isVisible() ? 'open' : 'closed'}. Telegram: ${orch.telegramStatus}. Texts (Twilio): ${orch.twilioStatus}. Voice: ${cfg.voiceMuted ? 'muted' : 'on'}.`);
   const jobs = [...orch.progress.values()].map((j) => j.description);
   out.push(`Background jobs: ${jobs.length ? jobs.map(q).join('; ') : 'none'}.`);
   return out.join(' ');
@@ -156,6 +166,7 @@ function buildTray() {
     },
     { label: `Brain: ${orch ? orch.brain.label : '—'}`, enabled: false },
     { label: `Telegram: ${cfg.telegramToken ? (telegram ? telegram.status : 'connecting…') : 'not configured'}`, enabled: false },
+    { label: `Texts (Twilio): ${cfg.twilioAccountSid ? (twilio ? twilio.status : 'connecting…') : 'not configured'}`, enabled: false },
     { type: 'separator' },
     { label: 'Settings…', click: () => openSettings() },
     { label: 'Open Log', click: () => shell.openPath(C.LOG_FILE) },
@@ -178,6 +189,7 @@ app.on('window-all-closed', () => { if (!hud) app.quit(); });
 app.on('before-quit', () => {
   if (orch) orch.shutdown();
   if (telegram) telegram.stop();
+  if (twilio) twilio.stop();
   if (devices) devices.stop();
   if (hud) hud.destroy();
 });
@@ -971,6 +983,17 @@ async function testKey(kind, key) {
       const r = await fetch(`https://api.telegram.org/bot${key || stored.telegramToken}/getMe`, { signal: AbortSignal.timeout(10000) });
       const j = await r.json();
       return { ok: !!j.ok, msg: j.ok ? `@${j.result.username}` : j.description };
+    }
+    if (kind === 'twilio') {
+      // key is "SID:token"; either part left empty means the stored one.
+      const [sid0, tok0] = String(key || '').split(':');
+      const sid = (sid0 || stored.twilioAccountSid).trim(), tok = (tok0 || stored.twilioAuthToken).trim();
+      if (!/^AC[0-9a-f]{32}$/i.test(sid)) return { ok: false, msg: 'Account SID starts with AC' };
+      const auth = { authorization: 'Basic ' + Buffer.from(`${sid}:${tok}`).toString('base64') };
+      const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/IncomingPhoneNumbers.json?PageSize=20`, { headers: auth, signal: AbortSignal.timeout(10000) });
+      if (!r.ok) return { ok: false, msg: r.status === 401 ? 'SID or token rejected' : `HTTP ${r.status}` };
+      const nums = ((await r.json()).incoming_phone_numbers || []).filter((n) => n.capabilities && n.capabilities.sms).map((n) => n.phone_number);
+      return { ok: true, msg: nums.length ? `${nums.length} number${nums.length > 1 ? 's' : ''} that can text` : 'no number that can text yet', numbers: nums };
     }
   } catch (err) { return { ok: false, msg: err.message }; }
   return { ok: false };
